@@ -1,1 +1,1 @@
-{"by_horizon":[{"accuracy":0.90625,"horizon":5,"n":32,"rouge_flagged":2,"rouge_precision":0.5,"rouge_recall":0.5,"rouge_total":2}],"confusion":[[22,0,0],[1,6,1],[0,1,1]],"n":32,"period":"hiver","reliability":[{"bin":"0%-10%","n":26,"observed":0.0,"predicted":0.007933207499934673}]}
+{"by_horizon":[{"accuracy":0.9090909090909091,"horizon":5,"n":33,"rouge_flagged":2,"rouge_precision":0.5,"rouge_recall":0.5,"rouge_total":2}],"confusion":[[22,0,0],[1,7,1],[0,1,1]],"n":33,"period":"hiver","reliability":[{"bin":"0%-10%","n":26,"observed":0.0,"predicted":0.007933207499934673}]}
