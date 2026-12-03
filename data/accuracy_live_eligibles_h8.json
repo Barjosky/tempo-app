@@ -1,1 +1,1 @@
-{"by_horizon":[{"accuracy":0.782608695652174,"horizon":8,"n":23,"rouge_flagged":4,"rouge_precision":0.25,"rouge_recall":0.5,"rouge_total":2}],"confusion":[[13,0,0],[1,4,3],[0,1,1]],"n":23,"period":"eligibles","reliability":[]}
+{"by_horizon":[{"accuracy":0.75,"horizon":8,"n":24,"rouge_flagged":5,"rouge_precision":0.2,"rouge_recall":0.5,"rouge_total":2}],"confusion":[[13,0,0],[1,4,4],[0,1,1]],"n":24,"period":"eligibles","reliability":[]}
