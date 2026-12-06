@@ -22,6 +22,22 @@ from src.sources import calendrier, eco2mix, meteo, rte, tempo_api
 DEGRADATIONS = Path(__file__).parent / ".degradations"
 _degradees = []
 
+# Ce que la page affiche en voyants : chaque source, reussie ou non CE passage-ci.
+_etat = {}
+LIBELLES = {
+    "meteo observee (ERA5)": "Météo observée (ERA5)",
+    "prevision meteo": "Prévision météo",
+    "eolien/solaire": "Éolien / solaire",
+    "signaux PP (RTE)": "Signaux PP (RTE)",
+    "consommation (eCO2mix)": "Consommation (eCO2mix)",
+}
+
+
+def noter(nom, ok, detail=""):
+    """Le premier verdict reste : un repli note en echec n'est pas efface par le succes
+    apparent de la fonction qui l'enveloppe."""
+    _etat.setdefault(LIBELLES.get(nom, nom), (ok, str(detail)[:240]))
+
 
 def optionnelle(nom, fonction, *args):
     """Une source dont la panne ne doit PAS emporter le passage entier.
@@ -40,8 +56,11 @@ def optionnelle(nom, fonction, *args):
     qui durent.
     """
     try:
-        return fonction(*args)
+        resultat = fonction(*args)
+        noter(nom, True)
+        return resultat
     except Exception as exc:
+        noter(nom, False, exc)
         _degradees.append(f"{nom} : {exc}")
         print(f"Source degradee, on continue sans elle — {nom} : {exc}")
         return None
@@ -70,11 +89,14 @@ def ou_celle_du_jour(nom, table, fonction, conn, run_date):
     mais il laisse une annotation, pour qu'un repli quotidien ne passe pas inapercu.
     """
     try:
-        return fonction(conn, run_date)
+        resultat = fonction(conn, run_date)
+        noter(nom, True)
+        return resultat
     except Exception as exc:
         reprises = collectee_aujourd_hui(conn, table, run_date)
         if not reprises:
             raise
+        noter(nom, False, f"en échec ; prévision de plus tôt aujourd'hui reprise — {exc}")
         print(f"::warning::{nom} indisponible, reprise de la prevision collectee plus "
               f"tot aujourd'hui ({reprises} echeances) — {exc}")
         return reprises
@@ -173,6 +195,7 @@ def refresh_pp(conn, run_date):
     c'est un reglage a faire une fois -- d'ou une annotation qui dit lequel.
     """
     if not rte.disponible():
+        noter("signaux PP (RTE)", False, "identifiants RTE absents")
         return None
     try:
         signaux = rte.signaux_pp(run_date - timedelta(days=1), run_date + timedelta(days=4))
@@ -181,6 +204,7 @@ def refresh_pp(conn, run_date):
             raise
         print("::warning::Signaux PP indisponibles : l'application RTE n'est pas abonnee "
               f"a l'API « Signal » (data.rte-france.com) — {e.corps}")
+        noter("signaux PP (RTE)", False, "application RTE non abonnée à l'API Signal")
         return None
     now = datetime.now().isoformat(timespec="seconds")
     db.upsert_pp(conn, [{"date": j, "pp": int(pp), "updated_date": maj, "fetched_at": now}
@@ -201,10 +225,12 @@ def main():
     # ferait rougir le suivant pour une panne deja reparee.
     DEGRADATIONS.unlink(missing_ok=True)
     _degradees.clear()
+    _etat.clear()
     conn = db.connect()
     db.init_db(conn)
 
     last_known = refresh_colors(conn)
+    noter("Couleurs officielles (RTE)", True)
     ensure_calendar(conn, run_date)
     print(f"Couleurs officielles a jour jusqu'au {last_known}")
 
@@ -247,6 +273,8 @@ def main():
         tag = " (officiel RTE)" if r["is_official"] else ""
         print(f"  J+{r['horizon']:<2} {r['target_date']}  {names[r['predicted_color']]:<5}"
               f"  bleu {r['p_bleu']:.0%} blanc {r['p_blanc']:.0%} rouge {r['p_rouge']:.0%}{tag}")
+
+    db.noter_sources(conn, _etat, datetime.now(timezone.utc).isoformat(timespec="seconds"))
 
     if _degradees:
         DEGRADATIONS.write_text("\n".join(_degradees) + "\n", encoding="utf-8")

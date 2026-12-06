@@ -331,6 +331,31 @@ function renderSources(sources) {
     </div>`;
 }
 
+/* ---------- voyants du dernier passage ----------
+   Demande de l'utilisateur, le 6 decembre 2026 : savoir d'un coup d'oeil, en haut de
+   page, si une source a manque au dernier passage. Ce n'est pas la meme question que
+   l'etat des sources ci-dessus, qui juge la FRAICHEUR (la date couverte) : une source
+   peut echouer ce passage-ci et rester a jour grace au precedent. Ici, on dit
+   seulement ce qui s'est passe. Le detail d'un voyant rouge s'ecrit en clair dessous :
+   une infobulle ne s'ouvre pas au doigt. */
+function renderVoyants(voyants) {
+  const box = document.getElementById("voyants");
+  if (!box) return;
+  if (!Array.isArray(voyants) || !voyants.length) { box.hidden = true; return; }
+  const esc = (t) => String(t || "").replace(/[&<>"]/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+  const ko = voyants.filter((v) => !v.ok);
+  box.hidden = false;
+  box.className = "voyants" + (ko.length ? " is-ko" : "");
+  box.innerHTML = `
+    <div class="voyants-ligne">
+      <span class="voyants-titre">${ko.length ? `${ko.length} source${ko.length > 1 ? "s" : ""} en échec` : "Toutes les sources OK"} au dernier passage</span>
+      ${voyants.map((v) => `<span class="voyant ${v.ok ? "ok" : "ko"}" title="${esc(v.ok ? "OK" : v.detail)}">
+          <i aria-hidden="true"></i>${esc(v.nom)}<span class="sr">${v.ok ? " : OK" : " : en échec"}</span></span>`).join("")}
+    </div>
+    ${ko.length ? `<ul class="voyants-detail">${ko.map((v) =>
+      `<li><b>${esc(v.nom)}</b> — ${esc(v.detail || "en échec")}</li>`).join("")}</ul>` : ""}`;
+}
+
 /* La FORME des dix jours, d'un seul coup d'oeil.
 
    Onze cartes empilees ne se resument pas : sur un telephone on en voit une et demie,
@@ -407,6 +432,7 @@ async function loadForecast() {
   // precisement celle ou l'etat des sources explique tout, et c'est la qu'il
   // disparaissait.
   renderSources(data.sources);
+  renderVoyants(data.voyants);
 
   const jours = recaler(data.days);
   if (data.days.length && !jours.length) {
