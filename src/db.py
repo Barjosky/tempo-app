@@ -159,6 +159,17 @@ CREATE INDEX IF NOT EXISTS idx_days_season ON days(season);
 -- une partie des l'avant-veille, ce qui fait connaitre ces Rouges DEUX jours a
 -- l'avance, au lieu de les deviner. `pp` vaut 0 pour un jour que RTE a explicitement
 -- declare non PP.
+-- Ce que chaque source a donne AU DERNIER PASSAGE : reussie ou non, et pourquoi.
+-- Une ligne par source, ecrasee a chaque passage -- c'est un etat, pas un historique.
+-- Distinct de la fraicheur (`app.SOURCES`), qui juge la DATE couverte : une source
+-- peut echouer ce passage-ci et rester a jour grace au precedent.
+CREATE TABLE IF NOT EXISTS passage_sources (
+    nom TEXT PRIMARY KEY,
+    ok INTEGER NOT NULL,
+    detail TEXT,
+    quand TEXT
+);
+
 CREATE TABLE IF NOT EXISTS pp_signals (
     date TEXT PRIMARY KEY,
     pp INTEGER NOT NULL,
@@ -281,6 +292,16 @@ def upsert_pp(conn, rows):
            ON CONFLICT(date) DO UPDATE SET pp = excluded.pp,
              updated_date = excluded.updated_date, fetched_at = excluded.fetched_at""",
         rows)
+    conn.commit()
+
+
+def noter_sources(conn, etats, quand):
+    """Enregistre {nom: (ok, detail)} comme l'etat du passage en cours."""
+    conn.executemany(
+        """INSERT INTO passage_sources (nom, ok, detail, quand) VALUES (?, ?, ?, ?)
+           ON CONFLICT(nom) DO UPDATE SET ok = excluded.ok, detail = excluded.detail,
+             quand = excluded.quand""",
+        [(nom, int(ok), detail or "", quand) for nom, (ok, detail) in etats.items()])
     conn.commit()
 
 

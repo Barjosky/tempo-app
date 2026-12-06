@@ -191,6 +191,22 @@ SOURCES = [
 ]
 
 
+# Ordre des voyants : ce qui decide de la page d'abord.
+ORDRE_VOYANTS = ["Couleurs officielles (RTE)", "Signaux PP (RTE)", "Prévision météo",
+                 "Éolien / solaire", "Consommation (eCO2mix)", "Indisponibilités (RTE)",
+                 "Météo observée (ERA5)"]
+
+
+def voyants(conn):
+    """Chaque source au dernier passage : reussie (vert) ou non (rouge), et pourquoi."""
+    if not conn.execute("SELECT 1 FROM sqlite_master WHERE name = 'passage_sources'").fetchone():
+        return []
+    rang = {nom: i for i, nom in enumerate(ORDRE_VOYANTS)}
+    lignes = [{"nom": r["nom"], "ok": bool(r["ok"]), "detail": r["detail"], "quand": r["quand"]}
+              for r in conn.execute("SELECT * FROM passage_sources")]
+    return sorted(lignes, key=lambda l: (rang.get(l["nom"], len(rang)), l["nom"]))
+
+
 def sante_sources(conn, today=None):
     """L'etat de chaque source, en une ligne chacune.
 
@@ -303,6 +319,7 @@ def forecast():
                     "schedules_utc": config.SCHEDULES_UTC,
                     "fiabilite": fiabilite_par_horizon(conn),
                     "sources": sante_sources(conn),
+                    "voyants": voyants(conn),
                     "cadence": cadence.observee(
                         cadence.avec_amorce(db.passages_reguliers(conn))),
                     "derniere_maj": dernier_passage(conn)})

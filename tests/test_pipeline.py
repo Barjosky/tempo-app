@@ -1168,6 +1168,41 @@ def test_sans_abonnement_a_l_api_signal_la_collecte_continue():
     assert db.jours_pp(conn) == {"2026-11-26"}
 
 
+def test_les_voyants_disent_ce_qui_a_echoue_au_dernier_passage():
+    """Un voyant par source, vert ou rouge, avec la raison -- et un repli reste rouge.
+
+    Le repli sur la prevision de plus tot dans la journee sauve la page, mais la source
+    a bel et bien manque ce passage-ci : l'enveloppe qui reussit ensuite ne doit pas
+    repeindre le voyant en vert.
+    """
+    import app as web
+    import collector
+    from src.sources import meteo
+    collector._etat.clear()
+    conn = db.connect(":memory:")
+    db.init_db(conn)
+    run_date = date(2026, 12, 6)
+    db.upsert_renewables(conn, [{"date": "2026-12-07", "lead": 1, "wind_index": .3,
+                                 "solar_index": .1, "source": "forecast",
+                                 "fetched_at": "2026-12-06T09:00:00"}])
+
+    def refuse(conn, run_date):
+        raise meteo.ErreurMeteo("u", 429, "Daily API request limit exceeded")
+    try:
+        collector.noter("Couleurs officielles (RTE)", True)
+        collector.optionnelle("eolien/solaire", collector.ou_celle_du_jour, "eolien/solaire",
+                              "renewables", refuse, conn, run_date)
+        collector.optionnelle("consommation (eCO2mix)", lambda: 21)
+        db.noter_sources(conn, collector._etat, "2026-12-06T10:00:00+00:00")
+    finally:
+        collector._etat.clear()
+    v = {x["nom"]: x for x in web.voyants(conn)}
+    assert v["Couleurs officielles (RTE)"]["ok"] and v["Consommation (eCO2mix)"]["ok"]
+    assert not v["Éolien / solaire"]["ok"], "un repli doit rester rouge"
+    assert "reprise" in v["Éolien / solaire"]["detail"]
+    assert [x["nom"] for x in web.voyants(conn)][0] == "Couleurs officielles (RTE)"
+
+
 def test_l_etat_des_sources_distingue_retard_absence_et_avance():
     """Le temoin doit dire trois choses differentes, sans jamais crier a tort.
 

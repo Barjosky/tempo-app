@@ -51,11 +51,21 @@ def borne_de_fin(horloge=None):
     return (horloge or datetime.now(timezone.utc)) - timedelta(minutes=1)
 
 
+def noter(conn, ok, detail=""):
+    """Le voyant « Indisponibilites (RTE) » de la page : cette collecte tourne dans son
+    propre processus, avant `collector.py`, et note donc son etat elle-meme."""
+    db.noter_sources(conn, {"Indisponibilités (RTE)": (ok, detail)},
+                     datetime.now(timezone.utc).isoformat(timespec="seconds"))
+
+
 def main():
     complet = "--complet" in sys.argv
     if not rte.disponible():
         print("Aucun identifiant RTE (RTE_BASIC_AUTH) : collecte ignoree.")
         print("Le modele tourne sans -- les colonnes d'indisponibilite sortiront a NaN.")
+        conn = db.connect()
+        db.init_db(conn)
+        noter(conn, False, "identifiants RTE absents")
         return
     conn = db.connect()
     db.init_db(conn)
@@ -118,6 +128,7 @@ def main():
           f"(dont {nuc} nucleaires), publies du {row['p0']} au {row['p1']}")
     if not row["n"]:
         # Rien du tout en base : la source est cassee, il faut le savoir tout de suite.
+        noter(conn, False, "aucune indisponibilité collectée")
         raise SystemExit("Aucune indisponibilite collectee — la source est hors service")
     if echecs:
         # Une fenetre en echec ne doit pas emporter la prevision du jour : la source est
@@ -125,6 +136,10 @@ def main():
         # derniere publication EN BASE, donc il repassera sur la fenetre manquee demain
         # sans que personne ait a y penser.
         print(f"{len(echecs)} fenetre(s) en echec — le prochain passage les reprendra")
+        quand, code, corps = echecs[0]
+        noter(conn, False, f"{len(echecs)} fenêtre(s) en échec, dont {quand} : HTTP {code} {corps}")
+    else:
+        noter(conn, True)
 
 
 if __name__ == "__main__":

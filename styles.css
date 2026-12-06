@@ -611,3 +611,22 @@ table#history-table { width: 100%; border-collapse: collapse; font-size: 12.5px;
 /* Second rendu, quand la couleur officielle arrive en direct : rejouer l'entree en
    cascade ferait clignoter onze cartes pour en corriger une. */
 .days.sans-animation .day { animation: none; }
+
+/* ---------- voyants du dernier passage ---------- */
+.voyants:not([hidden]) { display: block; }
+.voyants {
+  padding: 10px 40px; border-bottom: 1px solid var(--line);
+  font-size: 12px; color: var(--fg-dim);
+}
+.voyants-ligne { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+.voyants-titre { font-family: var(--mono); font-size: 11px; letter-spacing: .04em; margin-right: 4px; }
+.voyants.is-ko .voyants-titre { color: #ff8a8a; }
+.voyant { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; color: var(--fg); }
+.voyant i { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+.voyant.ok i { background: #3ecf7a; box-shadow: 0 0 6px rgba(62,207,122,.55); }
+.voyant.ko i { background: #ff4d4d; box-shadow: 0 0 8px rgba(255,77,77,.7); }
+.voyant.ko { color: #ffb3b3; }
+.voyants-detail { margin: 8px 0 0; padding: 0; list-style: none; line-height: 1.5; color: #f3c4c4; }
+.voyants-detail b { color: #ffb3b3; font-weight: 600; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+@media (max-width: 1000px) { .voyants { padding-left: 20px; padding-right: 20px; } }
