@@ -630,3 +630,30 @@ table#history-table { width: 100%; border-collapse: collapse; font-size: 12.5px;
 .voyants-detail b { color: #ffb3b3; font-weight: 600; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 @media (max-width: 1000px) { .voyants { padding-left: 20px; padding-right: 20px; } }
+
+/* ---------- proposition d'installation (telephone) ---------- */
+.installer:not([hidden]) { display: flex; }
+.installer {
+  position: fixed; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom));
+  z-index: 50; align-items: center; gap: 12px; padding: 12px 12px 12px 14px;
+  background: #141a23; border: 1px solid var(--line); border-radius: 14px;
+  box-shadow: 0 12px 34px rgba(0,0,0,.55); color: var(--fg); font-size: 13px;
+  animation: installer-monte .35s ease-out;
+}
+@keyframes installer-monte { from { transform: translateY(20px); opacity: 0; } }
+.installer-icone {
+  flex: none; width: 34px; height: 34px; border-radius: 9px; background:
+    linear-gradient(180deg, var(--bleu) 0 33%, var(--blanc) 33% 66%, var(--rouge) 66%) center / 12px 20px no-repeat,
+    #0b0e14;
+}
+.installer-texte { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; line-height: 1.35; }
+.installer-texte span { color: var(--fg-dim); font-size: 12px; }
+.installer-texte b { color: var(--fg); }
+.installer-oui {
+  flex: none; padding: 8px 14px; border-radius: 9px; border: 0; cursor: pointer;
+  background: var(--bleu); color: #fff; font: inherit; font-weight: 600;
+}
+.installer-non {
+  flex: none; width: 30px; height: 30px; border-radius: 50%; border: 0; cursor: pointer;
+  background: transparent; color: var(--fg-dim); font-size: 20px; line-height: 1;
+}

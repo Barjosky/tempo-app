@@ -867,3 +867,75 @@ loadForecast();
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register("sw.js").catch(() => {});
 }
+
+/* ---------- proposer l'installation ----------
+   Demande de l'utilisateur, le 6 decembre 2026 : qu'un telephone propose d'installer
+   la page des l'ouverture. Aucun navigateur ne laisse une page ouvrir SEULE la
+   fenetre d'installation : elle exige un geste. On montre donc un bandeau, et c'est
+   son bouton qui declenche la vraie demande.
+     - Android / Chrome : l'evenement `beforeinstallprompt` est mis de cote, puis
+       rejoue au clic.
+     - iPhone / Safari : cet evenement n'existe pas, l'installation passe par le
+       menu Partager. On l'explique, faute de pouvoir le faire.
+   Jamais sur ordinateur, jamais une fois installee, et un refus vaut trente jours
+   de silence : un bandeau qui revient a chaque visite fait fuir. */
+const INSTALL_REFUS = "tempo10-install-refus";
+let demandeInstall = null;
+
+const dejaInstallee = () =>
+  window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+const surTelephone = () => window.matchMedia("(pointer: coarse)").matches;
+const surIphone = () => /iphone|ipad|ipod/i.test(navigator.userAgent);
+
+function refusRecent() {
+  try {
+    const t = Number(localStorage.getItem(INSTALL_REFUS) || 0);
+    return Date.now() - t < 30 * 864e5;
+  } catch (_) { return false; }
+}
+
+function proposerInstall() {
+  const box = document.getElementById("installer");
+  if (!box || dejaInstallee() || !surTelephone() || refusRecent()) return;
+  const iphone = surIphone() && !demandeInstall;
+  if (!iphone && !demandeInstall) return;
+  box.innerHTML = `
+    <span class="installer-icone" aria-hidden="true"></span>
+    <div class="installer-texte">
+      <strong>Installer Tempo/10</strong>
+      <span>${iphone
+        ? "Touchez <b>Partager</b> puis <b>Sur l'écran d'accueil</b>."
+        : "Une icône sur l'écran d'accueil, ouverte en plein écran."}</span>
+    </div>
+    ${iphone ? "" : '<button type="button" class="installer-oui">Installer</button>'}
+    <button type="button" class="installer-non" aria-label="Plus tard">×</button>`;
+  box.hidden = false;
+  const fermer = (refus) => {
+    box.hidden = true;
+    if (refus) { try { localStorage.setItem(INSTALL_REFUS, String(Date.now())); } catch (_) {} }
+  };
+  box.querySelector(".installer-non").onclick = () => fermer(true);
+  const oui = box.querySelector(".installer-oui");
+  if (oui) oui.onclick = async () => {
+    const d = demandeInstall;
+    demandeInstall = null;
+    fermer(false);
+    if (!d) return;
+    d.prompt();
+    const choix = await d.userChoice.catch(() => null);
+    if (choix && choix.outcome === "dismissed") fermer(true);
+  };
+}
+
+window.addEventListener("beforeinstallprompt", (e) => {
+  e.preventDefault();
+  demandeInstall = e;
+  proposerInstall();
+});
+window.addEventListener("appinstalled", () => {
+  const box = document.getElementById("installer");
+  if (box) box.hidden = true;
+});
+// iPhone : pas d'evenement a attendre, on propose apres un court instant pour ne pas
+// recouvrir la page pendant qu'elle s'affiche.
+if (surIphone()) setTimeout(proposerInstall, 1500);
